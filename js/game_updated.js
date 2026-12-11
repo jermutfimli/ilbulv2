@@ -13,5 +13,206 @@ function start(){target=cities[Math.floor(Math.random()*cities.length)];guesses=
 function update(){remain.textContent=`${6-attempts} hak kaldı`;input.disabled=ended;form.querySelector('button').disabled=ended}
 form.addEventListener('submit',e=>{e.preventDefault();if(ended)return;const city=byName.get(tr(input.value));if(!city){msg.textContent='Listeden geçerli bir il seç.';msg.className='bad';return}if(used.has(city.plate)){msg.textContent='Bu ili zaten tahmin ettin.';msg.className='bad';return}used.add(city.plate);guesses.push(city);attempts++;const d=distance(city,target),correct=city.plate===target.plate,row=document.createElement('div');row.className='row'+(correct?' good':'');row.innerHTML=`<span><b>${city.name}</b></span><span>${d} km</span><span class="arrow">${correct?'✓':arrow(bearing(city,target))}</span><span class="pct">%${correct?100:proximity(d)}</span>`;rows.appendChild(row);input.value='';if(correct){ended=true;msg.textContent=`Tebrikler! ${attempts}. tahminde ${target.name}.`;msg.className='ok';showMap()}else if(attempts===6){ended=true;msg.textContent=`Hakların bitti. Doğru cevap: ${target.name}.`;msg.className='bad';showMap()}else{msg.textContent='';msg.className=''}update()});
 $('#newGame').addEventListener('click',start);
-function showMap(){const section=document.getElementById('resultSection');if(!section)return;section.style.display='block';const svg=document.getElementById('resultMap');fetch('data/provinces.json').then(r=>r.json()).then(data=>{let html='';data.features.forEach(f=>{const geom=f.geometry;if(geom.type!=='Polygon')return;const points=geom.coordinates[0].map(p=>`${(p[0]-26)*55},${500-((p[1]-36)*55)}`);html+=`<polygon points="${points.join(' ')}" fill="#1b2540" stroke="#334"></polygon>`;});guesses.forEach((city,index)=>{const x=(city.lon-26)*55,y=500-((city.lat-36)*55);html+=`<circle cx="${x}" cy="${y}" r="8" fill="#3b82f6"></circle><text x="${x+10}" y="${y+5}" fill="white" font-size="14">${index+1}</text>`;});const tx=(target.lon-26)*55,ty=500-((target.lat-36)*55);html+=`<circle cx="${tx}" cy="${ty}" r="13" fill="#22c55e"></circle><text x="${tx+15}" y="${ty+5}" fill="#22c55e" font-size="16" font-weight="bold">${target.name}</text>`;svg.innerHTML=html;});}
+function showMap(){
+
+    const section =
+        document.getElementById(
+            "resultSection"
+        );
+
+    if(!section)
+        return;
+
+    section.style.display =
+        "block";
+
+    const svg =
+        document.getElementById(
+            "resultMap"
+        );
+
+    fetch(
+        "data/provinces.json"
+    )
+    .then(r=>r.json())
+    .then(data=>{
+
+        const SCALE = 42;
+        const OFFSET_X = 25;
+        const OFFSET_Y = 35;
+
+        let html = "";
+
+        function project(
+            lon,
+            lat
+        ){
+            return {
+                x:
+                    (lon - OFFSET_X)
+                    * SCALE,
+
+                y:
+                    520 -
+                    (
+                        (lat - OFFSET_Y)
+                        * SCALE
+                    )
+            };
+        }
+
+        /* Türkiye */
+
+        data.features.forEach(f=>{
+
+            const geom =
+                f.geometry;
+
+            const polygons =
+                geom.type ===
+                "Polygon"
+                ? [geom.coordinates]
+                : geom.coordinates;
+
+            polygons.forEach(poly=>{
+
+                poly.forEach(ring=>{
+
+                    const points =
+                        ring.map(p=>{
+
+                            const pt =
+                                project(
+                                    p[0],
+                                    p[1]
+                                );
+
+                            return
+                            `${pt.x},${pt.y}`;
+
+                        });
+
+                    html += `
+
+                    <polygon
+                        points="${points.join(' ')}"
+                        fill="#18233d"
+                        stroke="#32415f"
+                        stroke-width="0.7">
+                    </polygon>
+
+                    `;
+
+                });
+
+            });
+
+        });
+
+        /* Tahminler */
+
+        guesses.forEach(
+        (city,index)=>{
+
+            const pt =
+                project(
+                    city.lon,
+                    city.lat
+                );
+
+            html += `
+
+            <circle
+                cx="${pt.x}"
+                cy="${pt.y}"
+                r="8"
+                fill="#3b82f6">
+            </circle>
+
+            <text
+                x="${pt.x+10}"
+                y="${pt.y+5}"
+                fill="white"
+                font-size="14"
+                font-weight="bold">
+
+                ${index+1}
+
+            </text>
+
+            `;
+
+        });
+
+        /* Doğru il */
+
+        const correct =
+            project(
+                target.lon,
+                target.lat
+            );
+
+        html += `
+
+        <circle
+            cx="${correct.x}"
+            cy="${correct.y}"
+            r="13"
+            fill="#22c55e"
+            stroke="white"
+            stroke-width="2">
+        </circle>
+
+        <text
+            x="${correct.x+16}"
+            y="${correct.y+5}"
+            fill="#22c55e"
+            font-size="16"
+            font-weight="bold">
+
+            ${target.name}
+
+        </text>
+
+        `;
+
+        /* Son tahminden cevaba çizgi */
+
+        if(
+            guesses.length > 0
+        ){
+
+            const last =
+                guesses[
+                    guesses.length - 1
+                ];
+
+            const lastPt =
+                project(
+                    last.lon,
+                    last.lat
+                );
+
+            html += `
+
+            <line
+                x1="${lastPt.x}"
+                y1="${lastPt.y}"
+                x2="${correct.x}"
+                y2="${correct.y}"
+                stroke="#fbbf24"
+                stroke-width="2"
+                stroke-dasharray="6 4">
+            </line>
+
+            `;
+
+        }
+
+        svg.innerHTML =
+            html;
+
+    });
+
+}
 start();
